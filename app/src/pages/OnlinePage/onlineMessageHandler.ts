@@ -24,6 +24,7 @@ import {
   hapticMatchLoss,
 } from "../../haptic";
 import { emptyMatch } from "./types";
+import { LANES_VERDICT_MS, REVEAL_SUSPENSE_MS } from "../../match/revealTiming";
 import type { Phase, MatchState } from "./types";
 import type { RematchHandshake } from "./useRematch";
 import { serverErrorText } from "../../online/serverErrors";
@@ -140,9 +141,8 @@ export function handleServerMessage(msg: ServerMessage, ctx: OnlineMessageCtx) {
       }));
       setPhase("reveal");
       setRevealRevealed(false);
-      // 1.4s of "Rock... Paper... Scissors... SHOOT!" suspense before
-      // the verdict actually shows. Haptic fires *after* the suspense so
-      // the buzz lands with the reveal animation, not before it.
+      // Suspense « Pierre… Feuille… Tirez ! » avant le verdict ; la vibration
+      // arrive avec lui, pas avant.
       if (revealTimer.current) window.clearTimeout(revealTimer.current);
       revealTimer.current = window.setTimeout(() => {
         setRevealRevealed(true);
@@ -159,7 +159,7 @@ export function handleServerMessage(msg: ServerMessage, ctx: OnlineMessageCtx) {
           else hapticLoss();
           return cur;
         });
-      }, 1400);
+      }, REVEAL_SUSPENSE_MS);
       break;
     case "match_end": {
       // Match déjà quitté (forfait / « Quitter ») : le serveur envoie AUSSI
@@ -285,12 +285,12 @@ export function handleServerMessage(msg: ServerMessage, ctx: OnlineMessageCtx) {
         // The round is over — clear it so the view shows the reveal.
         // A new round_start will reset everything cleanly.
         setLanesRound(null);
-        // Haptic timed to land with the reveal (1.4s into the suspense).
+        // Vibration au verdict, pas avant : elle annoncerait le résultat.
         window.setTimeout(() => {
           if (r.yourPoints > r.oppPoints) hapticWin();
           else if (r.yourPoints < r.oppPoints) hapticLoss();
           else hapticTap();
-        }, 1400);
+        }, LANES_VERDICT_MS);
         return cur;
       });
       break;

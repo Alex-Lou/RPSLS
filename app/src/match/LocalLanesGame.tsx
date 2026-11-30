@@ -15,6 +15,7 @@ import {
 } from "./LanesMatchView";
 import { type AiMood, type Move } from "../engine/game";
 import { eclatsReward } from "../engine/economy";
+import { LANES_VERDICT_MS } from "./revealTiming";
 import { shuffleLaneIdentities } from "../engine/lanesCombos";
 import { useStore } from "../store/store";
 import { useT } from "../i18n";
@@ -39,7 +40,6 @@ import {
 const LANE_COUNT = 3;
 const PICK_DEADLINE_MS = 13_500;          // matches server PICK_DEADLINE
 const ROUND_PAUSE_MS = 7_500;              // matches server inter-round sleep
-const REVEAL_SUSPENSE_MS = 1_400;
 const MATCH_FOUND_SPLASH_MS = 2_500;
 
 export function LocalLanesGame({
@@ -180,12 +180,12 @@ export function LocalLanesGame({
       roundWinsOpp: battle.roundWinsB,
     });
 
-    // Reveal-time haptic, delayed to land with the visual reveal.
+    // Vibration au verdict, pas avant : elle annoncerait le résultat.
     window.setTimeout(() => {
       if (outcome.aPoints > outcome.bPoints) hapticWin();
       else if (outcome.aPoints < outcome.bPoints) hapticLoss();
       else hapticTap();
-    }, REVEAL_SUSPENSE_MS);
+    }, LANES_VERDICT_MS);
 
     // Check match end, otherwise schedule next round.
     const status = battleStatus(battle, {

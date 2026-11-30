@@ -4,9 +4,13 @@
  */
 import type { MatchState } from "./types";
 
-export function classicDerived(m: MatchState) {
-  const youScore = m.youAre === "a" ? m.scoreA : m.scoreB;
-  const oppScore = m.youAre === "a" ? m.scoreB : m.scoreA;
+/** `pending` : manche résolue mais pas encore révélée — son point n'est pas encore affiché. */
+export function classicDerived(m: MatchState, pending = false) {
+  const hidden = pending ? m.lastResult?.outcome.kind : undefined;
+  const scoreA = m.scoreA - (hidden === "a_wins" ? 1 : 0);
+  const scoreB = m.scoreB - (hidden === "b_wins" ? 1 : 0);
+  const youScore = m.youAre === "a" ? scoreA : scoreB;
+  const oppScore = m.youAre === "a" ? scoreB : scoreA;
   const youMove =
     m.lastResult ? (m.youAre === "a" ? m.lastResult.aMove : m.lastResult.bMove) : null;
   const oppMove =

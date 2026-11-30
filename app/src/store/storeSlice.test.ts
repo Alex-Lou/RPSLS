@@ -71,6 +71,14 @@ describe("recordMatch", () => {
     expect(player().winStreak).toBe(0);
   });
 
+  it("a no-stakes training match neither grows nor breaks the streak", () => {
+    state().recordMatch(match());
+    state().recordMatch(match({ mode: "training", outcome: "loss", xpDelta: 0 }));
+    state().recordMatch(match({ mode: "training", xpDelta: 0 }));
+    expect(player()).toMatchObject({ xp: 50, eclats: 5, winStreak: 1 });
+    expect(wallet.enqueueCpuReward).toHaveBeenCalledOnce();
+  });
+
   it("clamps a forged LP delta to ±50", () => {
     state().recordMatch(match({ lpDelta: 9_999_999 }));
     expect(player().rankLp).toBe(1050);

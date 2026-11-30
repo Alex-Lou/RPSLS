@@ -10,6 +10,7 @@ import {
   laneFavoursMove,
   type ComboTheme,
 } from "../../engine/lanesCombos";
+import { LANE_FLIP_DELAYS_MS } from "../revealTiming";
 import { GameTable } from "./GameTable";
 import { IDENTITY_KEYS } from "./data";
 import type { LanesRoundResultData } from "./types";
@@ -55,11 +56,7 @@ export function RevealStage({
   const [revealedLanes, setRevealedLanes] = useState(0);
   useEffect(() => {
     setRevealedLanes(0);
-    const timers = [
-      window.setTimeout(() => setRevealedLanes(1), 200),
-      window.setTimeout(() => setRevealedLanes(2), 800),
-      window.setTimeout(() => setRevealedLanes(3), 1400),
-    ];
+    const timers = LANE_FLIP_DELAYS_MS.map((ms, i) => window.setTimeout(() => setRevealedLanes(i + 1), ms));
     return () => timers.forEach(window.clearTimeout);
   }, [result]);
 
