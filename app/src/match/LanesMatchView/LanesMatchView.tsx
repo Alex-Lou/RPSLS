@@ -75,7 +75,8 @@ export function LanesMatchView({
    *  and by Android system back so a stray back-press can't silently lose
    *  the match. */
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
-  useAndroidBackPrompt(() => setQuitConfirmOpen(true));
+  // Match terminé : le retour sort comme « Retour », sans abandon ni pénalité.
+  useAndroidBackPrompt(() => (phase === "match_end" ? onLeave() : setQuitConfirmOpen(true)));
 
   const { revealReady, youWins, oppWins } = useLanesReveal(phase, lastResult, end);
 

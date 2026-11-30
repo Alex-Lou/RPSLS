@@ -26,9 +26,11 @@ async function winOneRoundMatch(onQuit: () => void, onMatchResult?: (won: boolea
   expect(screen.getByRole("button", { name: onMatchResult ? en("end.next") : en("end.playAgain") })).toBeInTheDocument();
 }
 
-function quitFromHeader() {
-  fireEvent.click(screen.getByRole("button", { name: en("match.quit") }));
-  fireEvent.click(screen.getByRole("button", { name: en("match.quit.forfeit") }));
+/** Retour système Android (le jeu écoute `popstate`). */
+function pressAndroidBack() {
+  act(() => {
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
 }
 
 // Une seule horloge simulée pour tout le fichier : la boucle d'animation de
@@ -40,23 +42,34 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-describe("Game — quitter depuis l'écran de fin", () => {
-  it("en tournoi, valide le vrai résultat au tableau au lieu de laisser rejouer", async () => {
+describe("Game — retour Android", () => {
+  it("en cours de match Classé, demande confirmation avant d'abandonner", () => {
+    const onQuit = vi.fn();
+    render(<Game mode="ranked" bestOf={3} onQuit={onQuit} />);
+
+    pressAndroidBack();
+
+    expect(screen.getByRole("button", { name: en("match.quit.forfeit") })).toBeInTheDocument();
+    expect(onQuit).not.toHaveBeenCalled();
+  });
+
+  it("sur l'écran de fin d'un tournoi, valide le vrai résultat sans confirmation", async () => {
     const onQuit = vi.fn();
     const onMatchResult = vi.fn();
     await winOneRoundMatch(onQuit, onMatchResult);
 
-    quitFromHeader();
+    pressAndroidBack();
 
     expect(onMatchResult).toHaveBeenCalledExactlyOnceWith(true);
     expect(onQuit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: en("match.quit.forfeit") })).not.toBeInTheDocument();
   });
 
-  it("hors tournoi, quitte simplement", async () => {
+  it("sur l'écran de fin hors tournoi, quitte simplement", async () => {
     const onQuit = vi.fn();
     await winOneRoundMatch(onQuit);
 
-    quitFromHeader();
+    pressAndroidBack();
 
     expect(onQuit).toHaveBeenCalledOnce();
   });
