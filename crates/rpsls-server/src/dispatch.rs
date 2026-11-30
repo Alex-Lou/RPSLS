@@ -393,3 +393,20 @@ fn validate_win_to(n: u8) -> bool {
 fn matches_full(state: &AppState) -> bool {
     state.in_match.len() + state.in_lanes.len() + state.in_ccg.len() >= state.max_matches
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn best_of_must_be_odd_between_1_and_9() {
+        let valid: Vec<u8> = (0..=12).filter(|&n| validate_best_of(n)).collect();
+        assert_eq!(valid, [1, 3, 5, 7, 9]);
+    }
+
+    #[test]
+    fn win_to_must_be_between_1_and_5() {
+        let valid: Vec<u8> = (0..=8).filter(|&n| validate_win_to(n)).collect();
+        assert_eq!(valid, [1, 2, 3, 4, 5]);
+    }
+}

@@ -57,7 +57,7 @@ const BACKOFF_MAX_MS  = 16 * 60_000;
 function jitter(ms: number): number {
   return Math.round(ms * (0.7 + Math.random() * 0.6));
 }
-function nextReconnectDelay(attempt: number): number {
+export function nextReconnectDelay(attempt: number): number {
   if (attempt < RECONNECT_DELAYS.length) return jitter(RECONNECT_DELAYS[attempt]);
   const exp = attempt - RECONNECT_DELAYS.length;
   const raw = BACKOFF_BASE_MS * Math.pow(2, Math.min(exp, 4));

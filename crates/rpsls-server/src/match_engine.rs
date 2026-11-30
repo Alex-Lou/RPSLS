@@ -314,3 +314,125 @@ fn broadcast_match_end(
         crate::leaderboard::record_result(w.player_id(), w.nickname(), l.player_id(), l.nickname());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::Ordering;
+
+    use super::*;
+    use crate::test_sessions::{drain, end_signal, recv_until, session, Inbox};
+
+    struct Game {
+        cmd: mpsc::UnboundedSender<MatchCommand>,
+        ended: tokio::sync::oneshot::Receiver<()>,
+        a: (Arc<Session>, Inbox),
+        b: (Arc<Session>, Inbox),
+    }
+
+    fn start(best_of: u8) -> Game {
+        let (a, b) = (session("a"), session("b"));
+        let (on_end, ended) = end_signal();
+        let cmd = start_match(a.0.clone(), b.0.clone(), best_of, on_end);
+        Game { cmd, ended, a, b }
+    }
+
+    fn mv(slot: PlayerSlot, mv: Move) -> MatchCommand {
+        MatchCommand::Move { slot, mv }
+    }
+
+    fn is_match_end(m: &ServerMessage) -> bool {
+        matches!(m, ServerMessage::MatchEnd { .. })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn plays_a_best_of_one_to_the_end() {
+        let mut g = start(1);
+        g.cmd.send(mv(PlayerSlot::A, Move::Rock)).unwrap();
+        g.cmd.send(mv(PlayerSlot::B, Move::Scissors)).unwrap();
+        let seen = recv_until(&mut g.a.1, is_match_end).await;
+        assert!(matches!(seen[0], ServerMessage::MatchFound { you_are: PlayerSlot::A, best_of: 1, .. }));
+        assert!(matches!(seen[1], ServerMessage::RoundStart { round_no: 1, .. }));
+        assert!(matches!(seen[2], ServerMessage::RoundResult { score_a: 1, score_b: 0, .. }));
+        assert!(matches!(
+            seen[3],
+            ServerMessage::MatchEnd { winner: Some(PlayerSlot::A), score_a: 1, score_b: 0, forfeit: false }
+        ));
+        drop(g.cmd);
+        g.ended.await.unwrap();
+        assert!(!g.a.0.in_match.load(Ordering::SeqCst) && !g.b.0.in_match.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn keeps_playing_through_draws() {
+        let mut g = start(1);
+        for (a, b) in [(Move::Rock, Move::Rock), (Move::Paper, Move::Rock)] {
+            g.cmd.send(mv(PlayerSlot::A, a)).unwrap();
+            g.cmd.send(mv(PlayerSlot::B, b)).unwrap();
+        }
+        let seen = recv_until(&mut g.b.1, is_match_end).await;
+        assert_eq!(seen.iter().filter(|m| matches!(m, ServerMessage::RoundStart { .. })).count(), 2);
+        assert!(matches!(seen.last(), Some(ServerMessage::MatchEnd { winner: Some(PlayerSlot::A), .. })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_leave_is_a_forfeit_with_no_rematch() {
+        let mut g = start(3);
+        g.cmd.send(MatchCommand::Leave { slot: PlayerSlot::A }).unwrap();
+        let seen = recv_until(&mut g.b.1, is_match_end).await;
+        assert!(seen.iter().any(|m| matches!(m, ServerMessage::OpponentLeft)));
+        assert!(matches!(
+            seen.last(),
+            Some(ServerMessage::MatchEnd { winner: Some(PlayerSlot::B), score_a: 0, score_b: 2, forfeit: true })
+        ));
+        let start = Instant::now();
+        g.ended.await.unwrap();
+        assert!(start.elapsed() < Duration::from_secs(1), "pas de fenêtre de revanche après un abandon");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_idle_player_forfeits_after_the_deadline() {
+        let mut g = start(3);
+        g.cmd.send(mv(PlayerSlot::B, Move::Spock)).unwrap();
+        let seen = recv_until(&mut g.a.1, is_match_end).await;
+        assert!(matches!(seen.last(), Some(ServerMessage::MatchEnd { winner: Some(PlayerSlot::B), forfeit: true, .. })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn relays_chat_to_the_opponent_only() {
+        let mut g = start(1);
+        g.cmd.send(MatchCommand::Chat { slot: PlayerSlot::A, emoji: "🔥".into() }).unwrap();
+        g.cmd.send(mv(PlayerSlot::A, Move::Rock)).unwrap();
+        g.cmd.send(mv(PlayerSlot::B, Move::Lizard)).unwrap();
+        let b_seen = recv_until(&mut g.b.1, is_match_end).await;
+        assert!(b_seen.iter().any(|m| matches!(m, ServerMessage::Chat { from: PlayerSlot::A, .. })));
+        let a_seen = recv_until(&mut g.a.1, is_match_end).await;
+        assert!(!a_seen.iter().any(|m| matches!(m, ServerMessage::Chat { .. })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn replays_when_both_agree_to_a_rematch() {
+        let mut g = start(1);
+        g.cmd.send(mv(PlayerSlot::A, Move::Rock)).unwrap();
+        g.cmd.send(mv(PlayerSlot::B, Move::Scissors)).unwrap();
+        recv_until(&mut g.b.1, is_match_end).await;
+        g.cmd.send(MatchCommand::RequestRematch { slot: PlayerSlot::A }).unwrap();
+        recv_until(&mut g.b.1, |m| matches!(m, ServerMessage::RematchOffered)).await;
+        g.cmd.send(MatchCommand::RespondRematch { slot: PlayerSlot::B, accept: true }).unwrap();
+        recv_until(&mut g.b.1, |m| matches!(m, ServerMessage::MatchFound { .. })).await;
+        g.cmd.send(MatchCommand::Leave { slot: PlayerSlot::B }).unwrap();
+        g.ended.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn tells_the_asker_when_the_rematch_is_declined() {
+        let mut g = start(1);
+        g.cmd.send(mv(PlayerSlot::A, Move::Rock)).unwrap();
+        g.cmd.send(mv(PlayerSlot::B, Move::Scissors)).unwrap();
+        recv_until(&mut g.b.1, is_match_end).await;
+        g.cmd.send(MatchCommand::RequestRematch { slot: PlayerSlot::A }).unwrap();
+        recv_until(&mut g.b.1, |m| matches!(m, ServerMessage::RematchOffered)).await;
+        g.cmd.send(MatchCommand::RespondRematch { slot: PlayerSlot::B, accept: false }).unwrap();
+        g.ended.await.unwrap();
+        assert!(drain(&mut g.a.1).iter().any(|m| matches!(m, ServerMessage::RematchDeclined)));
+    }
+}

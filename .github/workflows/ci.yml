@@ -1,7 +1,8 @@
 # CI — vérifie chaque PR et chaque push sur main AVANT que Render ne déploie.
 # Ce que fait un contributeur à la main (HANDOFF §3), en automatique :
 #  - serveur : tests Rust (rpsls-core + rpsls-server) ;
-#  - app : typecheck, lint, tests, build release, scripts de contrôle lockstep (Pro online) ;
+#  - app : typecheck, lint, tests + couverture, build release, smokes Playwright,
+#    scripts de contrôle lockstep (Pro online) ;
 #  - métas serveur : cards_meta.json / economy_meta.json doivent être à jour
 #    avec le code TS (sinon le serveur valide l'économie sur des barèmes faux).
 
@@ -50,8 +51,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec tsc --noEmit -p tsconfig.json
       - run: pnpm lint
-      - run: pnpm test
+      - run: pnpm exec vitest run --coverage
       - run: pnpm exec vite build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test
       - name: Contrôles cartes Pro + lockstep (Pro online)
         run: |
           for s in cards-consistency-check determinism-check arena-lockstep-check arena-session-check arena-online-check arena-net-check arena-tutorial-check i18n-keys-check; do

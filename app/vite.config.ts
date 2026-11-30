@@ -45,10 +45,15 @@ export default defineConfig(async ({ command }) => ({
         },
       },
     ],
+    // Seuil bloquant sur la LOGIQUE (moteurs, store, réseau, i18n) ; l'UI (.tsx) en est exclue.
     coverage: {
       provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/arena/**", "src/balancelab/**", "src/i18n/locales/**"],
+      include: [
+        "src/engine/**/*.ts", "src/store/**/*.ts", "src/online/*.ts", "src/match/*.ts", "src/i18n/*.ts",
+        "src/ranked/rankedPool.ts",
+      ],
+      exclude: ["src/**/*.test.ts"],
+      thresholds: { lines: 85, statements: 83, functions: 78, branches: 75 },
     },
   },
 }));

@@ -49,6 +49,8 @@ mod economy;
 mod wallet;
 #[cfg(test)]
 mod test_upstash;
+#[cfg(test)]
+mod test_sessions;
 mod ccg_engine;
 mod janitors;
 mod lanes_engine;

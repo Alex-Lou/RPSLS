@@ -377,3 +377,118 @@ fn broadcast_lanes_end(
         crate::leaderboard::record_result(w.player_id(), w.nickname(), l.player_id(), l.nickname());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_sessions::{end_signal, recv_until, session, Inbox};
+    use rpsls_core::Move;
+
+    struct Game {
+        cmd: mpsc::UnboundedSender<LanesCommand>,
+        ended: tokio::sync::oneshot::Receiver<()>,
+        a: Inbox,
+        b: Inbox,
+    }
+
+    fn start(win_to: u8) -> Game {
+        let ((sa, a), (sb, b)) = (session("a"), session("b"));
+        let (on_end, ended) = end_signal();
+        let cmd = start_lanes_match(sa, sb, win_to, on_end);
+        Game { cmd, ended, a, b }
+    }
+
+    fn play(slot: PlayerSlot, mv: Move) -> LanesCommand {
+        LanesCommand::Play { slot, plays: vec![LanePlay::simple(mv); 3] }
+    }
+
+    fn ready(g: &Game) {
+        g.cmd.send(LanesCommand::Ready { slot: PlayerSlot::A }).unwrap();
+        g.cmd.send(LanesCommand::Ready { slot: PlayerSlot::B }).unwrap();
+    }
+
+    fn is_end(m: &ServerMessage) -> bool {
+        matches!(m, ServerMessage::LanesMatchEnd { .. })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn plays_a_match_after_both_confirm_and_the_coin_flip() {
+        let mut g = start(1);
+        ready(&g);
+        g.cmd.send(play(PlayerSlot::A, Move::Rock)).unwrap();
+        g.cmd.send(play(PlayerSlot::B, Move::Scissors)).unwrap();
+        let seen = recv_until(&mut g.b, is_end).await;
+        assert!(matches!(seen[0], ServerMessage::LanesMatchFound { you_are: PlayerSlot::B, lanes: 3, win_to: 1, .. }));
+        assert!(matches!(seen[1], ServerMessage::PrepReadyState { you_ready: false, opp_ready: false }));
+        assert!(seen.iter().any(|m| matches!(m, ServerMessage::StartCoinFlip { .. })));
+        assert!(seen.iter().any(|m| matches!(m, ServerMessage::LanesRoundResult { a_points: 3, b_points: 0, round_wins_a: 1, .. })));
+        assert!(matches!(
+            seen.last(),
+            Some(ServerMessage::LanesMatchEnd { winner: Some(PlayerSlot::A), round_wins_a: 1, round_wins_b: 0, forfeit: false })
+        ));
+        drop(g.cmd);
+        g.ended.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shows_each_side_its_own_readiness() {
+        let mut g = start(1);
+        g.cmd.send(LanesCommand::Ready { slot: PlayerSlot::A }).unwrap();
+        let a = recv_until(&mut g.a, |m| matches!(m, ServerMessage::PrepReadyState { you_ready: true, .. })).await;
+        assert!(matches!(a.last(), Some(ServerMessage::PrepReadyState { you_ready: true, opp_ready: false })));
+        let b = recv_until(&mut g.b, |m| matches!(m, ServerMessage::PrepReadyState { opp_ready: true, .. })).await;
+        assert!(matches!(b.last(), Some(ServerMessage::PrepReadyState { you_ready: false, opp_ready: true })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_leave_during_prep_is_a_forfeit() {
+        let mut g = start(2);
+        g.cmd.send(LanesCommand::Leave { slot: PlayerSlot::B }).unwrap();
+        let seen = recv_until(&mut g.a, is_end).await;
+        assert!(seen.iter().any(|m| matches!(m, ServerMessage::OpponentLeft)));
+        assert!(matches!(
+            seen.last(),
+            Some(ServerMessage::LanesMatchEnd { winner: Some(PlayerSlot::A), round_wins_a: 2, round_wins_b: 0, forfeit: true })
+        ));
+        g.ended.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_side_that_never_confirms_forfeits() {
+        let mut g = start(1);
+        g.cmd.send(LanesCommand::Ready { slot: PlayerSlot::A }).unwrap();
+        let seen = recv_until(&mut g.a, is_end).await;
+        assert!(matches!(seen.last(), Some(ServerMessage::LanesMatchEnd { winner: Some(PlayerSlot::A), forfeit: true, .. })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn nobody_wins_when_neither_side_confirms() {
+        let mut g = start(1);
+        let seen = recv_until(&mut g.a, is_end).await;
+        assert!(matches!(seen.last(), Some(ServerMessage::LanesMatchEnd { winner: None, forfeit: true, .. })));
+        g.ended.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_idle_round_is_lost_but_the_match_goes_on() {
+        let mut g = start(1);
+        ready(&g);
+        g.cmd.send(play(PlayerSlot::A, Move::Paper)).unwrap();
+        let seen = recv_until(&mut g.a, is_end).await;
+        assert!(seen.iter().any(|m| matches!(m, ServerMessage::LanesRoundResult { a_points: 3, round_wins_a: 1, .. })));
+        assert!(matches!(seen.last(), Some(ServerMessage::LanesMatchEnd { winner: Some(PlayerSlot::A), forfeit: false, .. })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_leave_mid_round_is_a_forfeit() {
+        let mut g = start(3);
+        ready(&g);
+        g.cmd.send(LanesCommand::Leave { slot: PlayerSlot::A }).unwrap();
+        let seen = recv_until(&mut g.b, is_end).await;
+        assert!(matches!(
+            seen.last(),
+            Some(ServerMessage::LanesMatchEnd { winner: Some(PlayerSlot::B), round_wins_a: 0, round_wins_b: 3, forfeit: true })
+        ));
+        g.ended.await.unwrap();
+    }
+}
