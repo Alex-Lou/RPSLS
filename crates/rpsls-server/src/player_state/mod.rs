@@ -312,3 +312,76 @@ impl PlayerProgress {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sanitized(p: PlayerProgress) -> PlayerProgress {
+        let mut p = p;
+        p.sanitize();
+        p
+    }
+
+    #[test]
+    fn caps_counters_and_ladders() {
+        let p = sanitized(PlayerProgress {
+            xp: u64::MAX, eclats: u64::MAX, rank_lp: 99_999, classe_lp: 99_999, season_number: u32::MAX,
+            ..Default::default()
+        });
+        assert_eq!((p.xp, p.eclats), (MAX_NUM, MAX_NUM));
+        assert_eq!((p.rank_lp, p.classe_lp), (5_000, 5_000));
+        assert_eq!(p.season_number, 100_000);
+    }
+
+    #[test]
+    fn keeps_legitimate_values() {
+        let p = sanitized(PlayerProgress { xp: 1_234, rank_lp: 1_750, card_collection: vec!["aegis".into()], ..Default::default() });
+        assert_eq!((p.xp, p.rank_lp), (1_234, 1_750));
+        assert_eq!(p.card_collection, ["aegis"]);
+    }
+
+    #[test]
+    fn bounds_lists_and_ids() {
+        let long = "x".repeat(100);
+        let p = sanitized(PlayerProgress {
+            card_collection: vec![long.clone(); 300],
+            ranked_deck: vec!["aegis".into(); 20],
+            claimed_quests: vec!["q".into(); 200],
+            ..Default::default()
+        });
+        assert_eq!(p.card_collection.len(), 256);
+        assert!(p.card_collection.iter().all(|s| s.chars().count() == 64));
+        assert_eq!(p.ranked_deck.len(), 16);
+        assert_eq!(p.claimed_quests.len(), 128);
+    }
+
+    #[test]
+    fn clamps_strings_by_characters_not_bytes() {
+        let p = sanitized(PlayerProgress { nickname: "é".repeat(30), ..Default::default() });
+        assert_eq!(p.nickname.chars().count(), 24);
+    }
+
+    #[test]
+    fn drops_unknown_premium_sets() {
+        let p = sanitized(PlayerProgress { owned_premium_sets: vec!["quartz".into(), "forged".into()], ..Default::default() });
+        assert_eq!(p.owned_premium_sets, ["quartz"]);
+    }
+
+    #[test]
+    fn normalises_the_font_scale() {
+        for (input, expected) in [(f32::NAN, 0.0), (-1.0, 0.0), (5.0, 2.0), (1.25, 1.25)] {
+            assert_eq!(sanitized(PlayerProgress { font_scale: input, ..Default::default() }).font_scale, expected);
+        }
+    }
+
+    #[test]
+    fn never_clamps_the_abandon_timestamp() {
+        let p = sanitized(PlayerProgress {
+            abandons: AbandonRecord { count: u64::MAX, last_at: 1_761_955_200_000 },
+            ..Default::default()
+        });
+        assert_eq!(p.abandons.count, MAX_NUM);
+        assert_eq!(p.abandons.last_at, 1_761_955_200_000);
+    }
+}

@@ -26,6 +26,7 @@ import { LockedStage, RevealCountdown } from "./LockedStage";
 import { RevealStage } from "./RevealStage";
 import { HelpModal } from "./HelpModal";
 import { useMatchSurface } from "../../fx/menuFx";
+import { useLanesReveal } from "./useLanesReveal";
 
 /* ──────────── Main view ──────────── */
 
@@ -74,21 +75,10 @@ export function LanesMatchView({
    *  and by Android system back so a stray back-press can't silently lose
    *  the match. */
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
-  useAndroidBackPrompt(() => setQuitConfirmOpen(true));
+  // Match terminé : le retour sort comme « Retour », sans abandon ni pénalité.
+  useAndroidBackPrompt(() => (phase === "match_end" ? onLeave() : setQuitConfirmOpen(true)));
 
-  /* Render-side reveal countdown — a quick 1.4s suspense when a new
-     lastResult lands. Parent re-feeds lastResult fresh; we just gate
-     the "reveal" content behind a short timer. */
-  const [revealReady, setRevealReady] = useState(false);
-  useEffect(() => {
-    if (!lastResult) {
-      setRevealReady(false);
-      return;
-    }
-    setRevealReady(false);
-    const t = window.setTimeout(() => setRevealReady(true), 1400);
-    return () => window.clearTimeout(t);
-  }, [lastResult]);
+  const { revealReady, youWins, oppWins } = useLanesReveal(phase, lastResult, end);
 
   function submitNow() {
     if (picks.some((p) => p === null)) return;
@@ -114,8 +104,6 @@ export function LanesMatchView({
   }
 
   const target = match.winTo;
-  const youWins = lastResult?.roundWinsYou ?? end?.roundWinsYou ?? 0;
-  const oppWins = lastResult?.roundWinsOpp ?? end?.roundWinsOpp ?? 0;
 
   /* ──────────── Render ──────────── */
   return (

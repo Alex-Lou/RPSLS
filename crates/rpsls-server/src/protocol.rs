@@ -376,3 +376,102 @@ pub enum PlayerSlot {
 pub struct OpponentInfo {
     pub nickname: String,
 }
+
+/// Contrat de protocole partagé avec le client TS (`fixtures/protocol-*.json`).
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rpsls_core::constellation::LaneWinner;
+
+    fn variant(msg: &ClientMessage) -> String {
+        format!("{msg:?}").split([' ', '{']).next().unwrap_or_default().to_string()
+    }
+
+    #[test]
+    fn accepts_every_client_message_the_app_sends() {
+        let fixture: Vec<Value> =
+            serde_json::from_str(include_str!("../../../fixtures/protocol-client.json")).unwrap();
+        let variants: Vec<String> = fixture
+            .into_iter()
+            .map(|v| variant(&serde_json::from_value::<ClientMessage>(v.clone()).unwrap_or_else(|e| panic!("{v}: {e}"))))
+            .collect();
+        assert_eq!(
+            variants,
+            [
+                "Hello", "Hello", "Signup", "Login", "GoogleLogin", "CreateLobby", "JoinLobby", "JoinQueue",
+                "JoinLanesQueue", "Cancel", "PlayMove", "PlayLanes", "LeaveMatch", "Chat", "Ping",
+                "RequestRematch", "RespondRematch", "PrepReady",
+            ]
+        );
+    }
+
+    #[test]
+    fn defaults_the_optional_hello_fields() {
+        let msg: ClientMessage = serde_json::from_str(r#"{"type":"hello","nickname":"Old"}"#).unwrap();
+        match msg {
+            ClientMessage::Hello { player_id, claim_token, auth_token, .. } => {
+                assert!(player_id.is_empty() && claim_token.is_empty() && auth_token.is_empty());
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn rejects_an_unknown_message_type() {
+        assert!(serde_json::from_str::<ClientMessage>(r#"{"type":"nope"}"#).is_err());
+    }
+
+    #[test]
+    fn serialises_server_messages_as_the_app_expects() {
+        let fixture: serde_json::Map<String, Value> =
+            serde_json::from_str(include_str!("../../../fixtures/protocol-server.json")).unwrap();
+        let bob = || OpponentInfo { nickname: "Bob".into() };
+        let crushes = || Outcome::AWins { verb: "crushes".into() };
+        let rock = || LanePlay::simple(Move::Rock);
+        let scissors = || LanePlay::simple(Move::Scissors);
+        let messages = [
+            ("welcome", ServerMessage::Welcome { session_id: "s1".into() }),
+            ("lobby_created", ServerMessage::LobbyCreated { code: "ABC234".into(), best_of: 3 }),
+            ("queued", ServerMessage::Queued { position: 1 }),
+            ("match_found", ServerMessage::MatchFound { match_id: "m1".into(), opponent: bob(), best_of: 3, you_are: PlayerSlot::A }),
+            ("round_start", ServerMessage::RoundStart { round_no: 1, deadline_ms: 10_000 }),
+            (
+                "round_result",
+                ServerMessage::RoundResult { round_no: 1, a_move: Move::Rock, b_move: Move::Scissors, outcome: crushes(), score_a: 1, score_b: 0 },
+            ),
+            ("match_end", ServerMessage::MatchEnd { winner: Some(PlayerSlot::A), score_a: 2, score_b: 0, forfeit: false }),
+            ("match_end_draw", ServerMessage::MatchEnd { winner: None, score_a: 0, score_b: 0, forfeit: false }),
+            ("opponent_left", ServerMessage::OpponentLeft),
+            (
+                "lanes_match_found",
+                ServerMessage::LanesMatchFound { match_id: "m2".into(), opponent: bob(), you_are: PlayerSlot::B, lanes: 3, win_to: 2 },
+            ),
+            ("lanes_round_start", ServerMessage::LanesRoundStart { round_no: 1, deadline_ms: 15_000 }),
+            (
+                "lanes_round_result",
+                ServerMessage::LanesRoundResult {
+                    round_no: 1,
+                    a_plays: vec![rock()],
+                    b_plays: vec![scissors()],
+                    lane_results: vec![LaneResult { a_play: rock(), b_play: scissors(), outcome: crushes(), winner: LaneWinner::A, points: 1 }],
+                    a_points: 1,
+                    b_points: 0,
+                    round_wins_a: 1,
+                    round_wins_b: 0,
+                },
+            ),
+            ("lanes_match_end", ServerMessage::LanesMatchEnd { winner: Some(PlayerSlot::A), round_wins_a: 2, round_wins_b: 1, forfeit: false }),
+            ("chat", ServerMessage::Chat { from: PlayerSlot::B, emoji: "🔥".into() }),
+            ("error", ServerMessage::Error { code: "server_full".into(), message: "busy".into() }),
+            ("pong", ServerMessage::Pong),
+            ("rematch_offered", ServerMessage::RematchOffered),
+            ("rematch_declined", ServerMessage::RematchDeclined),
+            ("prep_ready_state", ServerMessage::PrepReadyState { you_ready: true, opp_ready: false }),
+            ("start_coin_flip", ServerMessage::StartCoinFlip { winner: PlayerSlot::B }),
+        ];
+        assert_eq!(messages.len(), fixture.len(), "chaque entrée de la fixture doit être couverte");
+        for (name, msg) in messages {
+            assert_eq!(serde_json::to_value(&msg).unwrap(), fixture[name], "{name}");
+        }
+    }
+}

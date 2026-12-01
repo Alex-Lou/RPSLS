@@ -194,9 +194,12 @@ export function Game({
 
   /** User confirmed Quit mid-match → record as a forfeit loss, then unmount. */
   const handleQuit = () => {
-    // If the match already ended naturally, the recordMatch effect handled it.
+    // Match terminé : déjà enregistré par l'effet de fin. En tournoi, quitter
+    // valide le résultat au tableau (avant, on pouvait rejouer un match perdu).
     if (recorded || phase.kind === "match-end") {
-      onQuit();
+      const s = status(match);
+      if (onMatchResult && s !== "in_progress") onMatchResult(s === "a_won");
+      else onQuit();
       return;
     }
     // Le match est DÉJÀ joué (révélation de la dernière manche) : on montre

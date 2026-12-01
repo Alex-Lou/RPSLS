@@ -316,4 +316,62 @@ mod tests {
         assert!(matches!(end, RoundEnd::Timeout(PlayerSlot::A)));
         assert_eq!(start.elapsed(), PICK_DEADLINE + Duration::from_secs(2));
     }
+
+    fn plays(mv: Move, n: usize) -> Vec<LanePlay> {
+        vec![LanePlay::simple(mv); n]
+    }
+
+    #[test]
+    fn silent_slot_names_the_side_that_did_not_confirm() {
+        assert_eq!(silent_slot(false, true), Some(PlayerSlot::A));
+        assert_eq!(silent_slot(true, false), Some(PlayerSlot::B));
+        assert_eq!(silent_slot(false, false), None);
+    }
+
+    #[test]
+    fn timeout_plays_fill_only_the_missing_side() {
+        let (a, b) = build_timeout_plays(3, PlayerSlot::B, Some(plays(Move::Paper, 3)), None);
+        assert_eq!(a, plays(Move::Paper, 3));
+        assert_eq!(b, plays(Move::Rock, 3));
+    }
+
+    #[test]
+    fn timeout_outcome_awards_every_lane_to_the_active_side() {
+        let o = build_timeout_outcome(&plays(Move::Rock, 3), &plays(Move::Paper, 3), PlayerSlot::B);
+        assert_eq!((o.a_points, o.b_points, o.round_winner), (3, 0, LaneWinner::A));
+        for lane in &o.lanes {
+            assert_eq!(lane.winner, LaneWinner::A);
+            assert_eq!(lane.outcome, Outcome::AWins { verb: "wins by timeout".into() });
+        }
+    }
+
+    #[tokio::test]
+    async fn round_ends_once_both_sides_played_valid_lanes() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tx.send(LanesCommand::Play { slot: PlayerSlot::A, plays: plays(Move::Rock, 2) }).unwrap();
+        tx.send(LanesCommand::Ready { slot: PlayerSlot::B }).unwrap();
+        tx.send(LanesCommand::Play { slot: PlayerSlot::A, plays: plays(Move::Rock, 3) }).unwrap();
+        tx.send(LanesCommand::Play { slot: PlayerSlot::B, plays: plays(Move::Spock, 3) }).unwrap();
+        let (a, b, end) = collect_lanes_round(&mut rx, 3).await;
+        assert!(matches!(end, RoundEnd::Both));
+        assert_eq!((a.unwrap().len(), b.unwrap().len()), (3, 3));
+    }
+
+    #[tokio::test]
+    async fn round_ends_on_a_leave() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tx.send(LanesCommand::Leave { slot: PlayerSlot::B }).unwrap();
+        let (_, _, end) = collect_lanes_round(&mut rx, 3).await;
+        assert!(matches!(end, RoundEnd::Leave(PlayerSlot::B)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn round_times_out_the_side_that_did_not_play() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tx.send(LanesCommand::Play { slot: PlayerSlot::A, plays: plays(Move::Rock, 3) }).unwrap();
+        let (a, b, end) = collect_lanes_round(&mut rx, 3).await;
+        assert!(matches!(end, RoundEnd::Timeout(PlayerSlot::B)));
+        assert!(a.is_some() && b.is_none());
+        drop(tx);
+    }
 }

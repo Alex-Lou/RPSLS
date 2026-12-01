@@ -7,7 +7,7 @@ import { useT } from "../../../i18n";
 import { ModeLobbyShell, LobbySection, LobbyPrimaryButton } from "../../../ui/ModeLobbyShell";
 import { ModeIcon, MODE_ICONS } from "./menuShared";
 import { SANDBOX_MODES, DIFFS_META, type SandboxMode } from "./sandboxShared";
-import { DifficultyPicker, RoundsStepper } from "./lobbyControls";
+import { DifficultyPicker, RoundsStepper, StakesPicker, type TrainingStakes } from "./lobbyControls";
 
 /* ─────────── Entraînement — solo sandbox (mode + difficulty + format/deck) ─────────── */
 
@@ -24,13 +24,15 @@ export function SandboxView({
   const updateProfile = useStore((s) => s.updateProfile);
   const [mode, setMode] = useState<SandboxMode>("classic");
   const [winTo, setWinTo] = useState(2); // rounds to win
+  // Par défaut, l'Entraînement tient la promesse de sa tuile : sans gain ni risque.
+  const [stakes, setStakes] = useState<TrainingStakes>("none");
   useAndroidBackPrompt(onBack);
 
   function play() {
     hapticTick();
     if (mode === "cards") return onGoRanked();
     if (mode === "lanes") return onGoConstellation(winTo);
-    onStart("casual", winTo * 2 - 1);
+    onStart(stakes === "xp" ? "casual" : "training", winTo * 2 - 1);
   }
   function surprise() {
     hapticTick();
@@ -46,7 +48,8 @@ export function SandboxView({
   const recap =
     mode === "cards"
       ? t(cur.labelKey) + " · " + t("diff." + curDiff.id) + " · " + t("lobby.recapTournament")
-      : t(cur.labelKey) + " · " + t("diff." + curDiff.id) + " · " + t("lobby.firstToShort", { n: winTo });
+      : t(cur.labelKey) + " · " + t("diff." + curDiff.id) + " · " + t("lobby.firstToShort", { n: winTo }) +
+        (mode === "classic" ? " · " + t("lobby.stakes." + stakes) : "");
   const roundsHint =
     t(winTo > 1 ? "lobby.firstToWins" : "lobby.firstToWin", { n: winTo }) +
     (mode !== "lanes" ? " · " + t("lobby.bestOf", { n: winTo * 2 - 1 }) : "");
@@ -107,6 +110,8 @@ export function SandboxView({
       </LobbySection>
 
       <DifficultyPicker />
+
+      {mode === "classic" && <StakesPicker value={stakes} onChange={setStakes} />}
 
       {mode !== "cards" && (
         <RoundsStepper value={winTo} onChange={setWinTo} hint={roundsHint} />

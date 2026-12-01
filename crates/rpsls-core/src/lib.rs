@@ -212,4 +212,16 @@ mod tests {
         let back: Move = serde_json::from_str(&j).unwrap();
         assert_eq!(back, m);
     }
+
+    /// Fixture partagée avec le client TS (`app/src/engine/game.test.ts`) :
+    /// les deux moteurs doivent produire exactement les mêmes 25 duels.
+    #[test]
+    fn matches_shared_fixture() {
+        let rounds: Vec<RoundResult> =
+            serde_json::from_str(include_str!("../../../fixtures/rpsls-rounds.json")).unwrap();
+        assert_eq!(rounds.len(), 25);
+        for r in rounds {
+            assert_eq!(resolve(r.move_a, r.move_b), r.outcome, "{:?} vs {:?}", r.move_a, r.move_b);
+        }
+    }
 }

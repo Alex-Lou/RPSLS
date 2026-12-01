@@ -195,7 +195,7 @@ export function setActiveClient(client: OnlineClient | null) {
  *   - `seasonStartedAt` : idem `Date.now()` quand aucune saison n'est posée.
  *   - `history` : volumineux, et il co-varie déjà avec les champs de progression à
  *     chaque match (ses deltas sont donc déjà captés) — garde le fingerprint léger. */
-function syncFingerprint(p: Player): string {
+export function syncFingerprint(p: Player): string {
   return JSON.stringify({
     ...buildProgressFromPlayer(p),
     updatedAt: 0,

@@ -35,6 +35,34 @@ export function DifficultyPicker() {
   );
 }
 
+/** Enjeu d'un match classique d'Entraînement : aucun gain (`training`) ou avec XP (`casual`). */
+export type TrainingStakes = "none" | "xp";
+const STAKES: TrainingStakes[] = ["none", "xp"];
+
+export function StakesPicker({ value, onChange }: { value: TrainingStakes; onChange: (s: TrainingStakes) => void }) {
+  const t = useT();
+  return (
+    <LobbySection label={t("lobby.stakes")} hint={t("lobby.stakes." + value + ".desc")}>
+      <div className="grid grid-cols-2 gap-2">
+        {STAKES.map((s) => {
+          const on = value === s;
+          return (
+            <button
+              key={s}
+              aria-pressed={on}
+              onClick={() => { hapticTick(); onChange(s); }}
+              className={"rounded-xl py-2.5 text-sm font-bold transition " + (on ? "text-white" : "text-ink-muted bg-hairline border border-hairline hover:bg-hairline")}
+              style={on ? { background: FILL } : undefined}
+            >
+              {t("lobby.stakes." + s)}
+            </button>
+          );
+        })}
+      </div>
+    </LobbySection>
+  );
+}
+
 /** Nombre de manches (ou de couloirs) à gagner — stepper − / + compact. */
 export function RoundsStepper({ value, onChange, lanes, hint }: {
   value: number;

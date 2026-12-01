@@ -447,4 +447,48 @@ mod tests {
         let back: RoundOutcome = serde_json::from_str(&j).unwrap();
         assert_eq!(o, back);
     }
+
+    #[derive(Deserialize)]
+    struct FixtureLane {
+        outcome: Outcome,
+        winner: LaneWinner,
+        points: u8,
+    }
+
+    #[derive(Deserialize)]
+    struct FixtureExpected {
+        lanes: Vec<FixtureLane>,
+        a_points: u8,
+        b_points: u8,
+        round_winner: LaneWinner,
+    }
+
+    #[derive(Deserialize)]
+    struct FixtureCase {
+        a: Vec<Move>,
+        b: Vec<Move>,
+        expected: FixtureExpected,
+    }
+
+    /// Fixture partagée avec le moteur lanes TS (`app/src/engine/lanesEngine.test.ts`).
+    #[test]
+    fn matches_shared_fixture() {
+        let cases: Vec<FixtureCase> =
+            serde_json::from_str(include_str!("../../../fixtures/lanes-rounds.json")).unwrap();
+        assert!(!cases.is_empty());
+        for c in cases {
+            let a: Vec<LanePlay> = c.a.iter().copied().map(p).collect();
+            let b: Vec<LanePlay> = c.b.iter().copied().map(p).collect();
+            let o = resolve_round(RoundInput { player_a: &a, player_b: &b, terrain: &Terrain::empty() });
+            assert_eq!(o.a_points, c.expected.a_points, "{:?} vs {:?}", c.a, c.b);
+            assert_eq!(o.b_points, c.expected.b_points, "{:?} vs {:?}", c.a, c.b);
+            assert_eq!(o.round_winner, c.expected.round_winner, "{:?} vs {:?}", c.a, c.b);
+            assert_eq!(o.lanes.len(), c.expected.lanes.len());
+            for (lane, want) in o.lanes.iter().zip(&c.expected.lanes) {
+                assert_eq!(lane.outcome, want.outcome);
+                assert_eq!(lane.winner, want.winner);
+                assert_eq!(lane.points, want.points);
+            }
+        }
+    }
 }

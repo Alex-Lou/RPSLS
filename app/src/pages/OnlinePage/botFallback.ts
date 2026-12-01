@@ -19,6 +19,7 @@ import {
   hapticMatchWin,
   hapticMatchLoss,
 } from "../../haptic";
+import { REVEAL_SUSPENSE_MS } from "../../match/revealTiming";
 import { QUEUE_BOT_TIMEOUT_MS, BOT_NAMES, emptyMatch } from "./types";
 import type { Phase, MatchState } from "./types";
 
@@ -31,7 +32,6 @@ export interface BotFallbackCtx {
   modeRef: MutableRefObject<"classic" | "lanes">;
   bestOfRef: MutableRefObject<number>;
   clientRef: MutableRefObject<OnlineClient | null>;
-  ladderRef: MutableRefObject<"classe" | null>;
   botMoodRef: MutableRefObject<AiMood>;
   playerRecentRef: MutableRefObject<Move[]>;
   botFallbackTimer: MutableRefObject<number | null>;
@@ -39,7 +39,6 @@ export interface BotFallbackCtx {
   botDeadlineTimer: MutableRefObject<number | null>;
   splashTimer: MutableRefObject<number | null>;
   recordMatch: AppState["recordMatch"];
-  recordClasseOutcome: AppState["recordClasseOutcome"];
   setBotArmedAt: SetState<number | null>;
   setQueueStartAt: SetState<number | null>;
   setVsBot: SetState<boolean>;
@@ -52,9 +51,9 @@ export interface BotFallbackCtx {
 
 export function createBotFallback(ctx: BotFallbackCtx) {
   const {
-    phaseRef, mRef, modeRef, bestOfRef, clientRef, ladderRef, botMoodRef, playerRecentRef,
+    phaseRef, mRef, modeRef, bestOfRef, clientRef, botMoodRef, playerRecentRef,
     botFallbackTimer, botRoundTimer, botDeadlineTimer, splashTimer,
-    recordMatch, recordClasseOutcome,
+    recordMatch,
     setBotArmedAt, setQueueStartAt, setVsBot, setPhase, setM,
     setShowMatchFoundSplash, setPickStartedAt, setRevealRevealed,
   } = ctx;
@@ -157,8 +156,9 @@ export function createBotFallback(ctx: BotFallbackCtx) {
   }
 
   function resolveBotRound(playerMv: Move) {
-    playerRecentRef.current = [...playerRecentRef.current, playerMv].slice(-10);
+    // Le bot choisit sur l'historique AVANT ce coup : il ne voit jamais le coup en cours.
     const botMv = aiMove(botMoodRef.current, "normal", playerRecentRef.current);
+    playerRecentRef.current = [...playerRecentRef.current, playerMv].slice(-10);
     const res = localResolve(playerMv, botMv); // a = you, b = bot
     setM((cur) => {
       const scoreA = cur.scoreA + (res.outcome.kind === "a_wins" ? 1 : 0);
@@ -168,7 +168,7 @@ export function createBotFallback(ctx: BotFallbackCtx) {
     setPhase("reveal");
     setRevealRevealed(false);
     clearBotTimers();
-    // 1.4s "Rock… Paper… Scissors… SHOOT!" suspense, mirroring the server.
+    // Même suspense qu'un vrai match en ligne.
     botRoundTimer.current = window.setTimeout(() => {
       setRevealRevealed(true);
       if (res.outcome.kind === "draw") hapticTap();
@@ -181,7 +181,7 @@ export function createBotFallback(ctx: BotFallbackCtx) {
         () => (over ? endBotMatch() : startBotRound()),
         over ? 1400 : 1600,
       );
-    }, 1400);
+    }, REVEAL_SUSPENSE_MS);
   }
 
   function endBotMatch() {
@@ -191,9 +191,8 @@ export function createBotFallback(ctx: BotFallbackCtx) {
     if (winner === "a") hapticMatchWin();
     else if (winner === "b") hapticMatchLoss();
     else hapticTap();
-    // Bot fallback is a real match — register it so XP/éclats/quests credit.
-    // lpDelta stays 0: rankLp is server-authoritative (match_engine.rs), so a
-    // local bot match must not move the ladder.
+    // Le repli CPU crédite XP/éclats/quêtes, jamais un classement : rankLp est
+    // autoritaire serveur et le classeLp ne compte que les adversaires réels.
     const outcome = winner === "a" ? "win" : winner === "b" ? "loss" : "draw";
     recordMatch({
       id: `online-bot-${Date.now()}`,
@@ -209,9 +208,6 @@ export function createBotFallback(ctx: BotFallbackCtx) {
       timestamp: Date.now(),
       forfeit: false,
     });
-    // Fallback CPU d'un « vs joueur réel » depuis le hub Classé → crédite le
-    // classeLp local aussi (parité avec le vrai match : compter dans les deux).
-    if (ladderRef.current === "classe") recordClasseOutcome(outcome, false);
     setM((c) => ({ ...c, ended: { winner, forfeit: false } }));
     setPhase("match_end");
     pushPlayerState(clientRef.current);

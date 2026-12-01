@@ -1,0 +1,197 @@
+[
+  {
+    "move_a": "rock",
+    "move_b": "rock",
+    "outcome": {
+      "kind": "draw"
+    }
+  },
+  {
+    "move_a": "rock",
+    "move_b": "paper",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "covers"
+    }
+  },
+  {
+    "move_a": "rock",
+    "move_b": "scissors",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "crushes"
+    }
+  },
+  {
+    "move_a": "rock",
+    "move_b": "lizard",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "crushes"
+    }
+  },
+  {
+    "move_a": "rock",
+    "move_b": "spock",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "vaporizes"
+    }
+  },
+  {
+    "move_a": "paper",
+    "move_b": "rock",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "covers"
+    }
+  },
+  {
+    "move_a": "paper",
+    "move_b": "paper",
+    "outcome": {
+      "kind": "draw"
+    }
+  },
+  {
+    "move_a": "paper",
+    "move_b": "scissors",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "cuts"
+    }
+  },
+  {
+    "move_a": "paper",
+    "move_b": "lizard",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "eats"
+    }
+  },
+  {
+    "move_a": "paper",
+    "move_b": "spock",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "disproves"
+    }
+  },
+  {
+    "move_a": "scissors",
+    "move_b": "rock",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "crushes"
+    }
+  },
+  {
+    "move_a": "scissors",
+    "move_b": "paper",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "cuts"
+    }
+  },
+  {
+    "move_a": "scissors",
+    "move_b": "scissors",
+    "outcome": {
+      "kind": "draw"
+    }
+  },
+  {
+    "move_a": "scissors",
+    "move_b": "lizard",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "decapitates"
+    }
+  },
+  {
+    "move_a": "scissors",
+    "move_b": "spock",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "smashes"
+    }
+  },
+  {
+    "move_a": "lizard",
+    "move_b": "rock",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "crushes"
+    }
+  },
+  {
+    "move_a": "lizard",
+    "move_b": "paper",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "eats"
+    }
+  },
+  {
+    "move_a": "lizard",
+    "move_b": "scissors",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "decapitates"
+    }
+  },
+  {
+    "move_a": "lizard",
+    "move_b": "lizard",
+    "outcome": {
+      "kind": "draw"
+    }
+  },
+  {
+    "move_a": "lizard",
+    "move_b": "spock",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "poisons"
+    }
+  },
+  {
+    "move_a": "spock",
+    "move_b": "rock",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "vaporizes"
+    }
+  },
+  {
+    "move_a": "spock",
+    "move_b": "paper",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "disproves"
+    }
+  },
+  {
+    "move_a": "spock",
+    "move_b": "scissors",
+    "outcome": {
+      "kind": "a_wins",
+      "verb": "smashes"
+    }
+  },
+  {
+    "move_a": "spock",
+    "move_b": "lizard",
+    "outcome": {
+      "kind": "b_wins",
+      "verb": "poisons"
+    }
+  },
+  {
+    "move_a": "spock",
+    "move_b": "spock",
+    "outcome": {
+      "kind": "draw"
+    }
+  }
+]

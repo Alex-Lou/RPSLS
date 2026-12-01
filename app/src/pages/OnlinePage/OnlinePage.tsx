@@ -196,9 +196,9 @@ export function OnlinePage() {
 
   /* ── Bot fallback engine ── (cf. botFallback.ts) */
   const bot = createBotFallback({
-    phaseRef, mRef, modeRef, bestOfRef, clientRef, ladderRef, botMoodRef, playerRecentRef,
+    phaseRef, mRef, modeRef, bestOfRef, clientRef, botMoodRef, playerRecentRef,
     botFallbackTimer, botRoundTimer, botDeadlineTimer, splashTimer,
-    recordMatch, recordClasseOutcome,
+    recordMatch,
     setBotArmedAt, setQueueStartAt, setVsBot, setPhase, setM,
     setShowMatchFoundSplash, setPickStartedAt, setRevealRevealed,
   });
@@ -224,7 +224,7 @@ export function OnlinePage() {
     />
   );
   const target = useMemo(() => Math.floor(m.bestOf / 2) + 1, [m.bestOf]);
-  const { youScore, oppScore, youMove, oppMove, outcomeForYou, verb } = classicDerived(m);
+  const { youScore, oppScore, youMove, oppMove, outcomeForYou, verb } = classicDerived(m, phase === "reveal" && !revealRevealed);
 
   // Phases de MATCH = surface immersive (pas de barre du haut, HUD du match).
   // Menu / file / salon / préparation gardent la barre (retour à gauche).

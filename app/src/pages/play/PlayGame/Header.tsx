@@ -24,9 +24,12 @@ export function Header({
   // Classé is competitive — always confirm a quit (even at 0-0) so a stray tap
   // can't silently forfeit. Casual/training only confirm once a match is live.
   const ranked = mode === "ranked";
+  const matchOver = scoreA >= target || scoreB >= target;
 
+  // Match terminé : plus rien à abandonner, on sort sans confirmation (la
+  // fenêtre resterait d'ailleurs cachée sous l'écran de fin).
   const handleQuitClick = () => {
-    if (isMidMatch || ranked) setConfirmQuit(true);
+    if (!matchOver && (isMidMatch || ranked)) setConfirmQuit(true);
     else onQuit();
   };
 
@@ -37,7 +40,6 @@ export function Header({
   // Same caption shape as the Constellation ScoreHeader, classic wording.
   // Match terminé (un camp a atteint la cible) → on fige sur la dernière
   // manche jouée au lieu d'annoncer une manche suivante qui n'existera pas.
-  const matchOver = scoreA >= target || scoreB >= target;
   const round = matchOver ? Math.max(1, scoreA + scoreB) : scoreA + scoreB + 1;
   const caption = t("match.scoreCaption", { round, target });
 

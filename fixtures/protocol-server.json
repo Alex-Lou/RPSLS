@@ -1,0 +1,34 @@
+{
+  "welcome": { "type": "welcome", "session_id": "s1" },
+  "lobby_created": { "type": "lobby_created", "code": "ABC234", "best_of": 3 },
+  "queued": { "type": "queued", "position": 1 },
+  "match_found": { "type": "match_found", "match_id": "m1", "opponent": { "nickname": "Bob" }, "best_of": 3, "you_are": "a" },
+  "round_start": { "type": "round_start", "round_no": 1, "deadline_ms": 10000 },
+  "round_result": {
+    "type": "round_result", "round_no": 1, "a_move": "rock", "b_move": "scissors",
+    "outcome": { "kind": "a_wins", "verb": "crushes" }, "score_a": 1, "score_b": 0
+  },
+  "match_end": { "type": "match_end", "winner": "a", "score_a": 2, "score_b": 0, "forfeit": false },
+  "match_end_draw": { "type": "match_end", "winner": null, "score_a": 0, "score_b": 0, "forfeit": false },
+  "opponent_left": { "type": "opponent_left" },
+  "lanes_match_found": { "type": "lanes_match_found", "match_id": "m2", "opponent": { "nickname": "Bob" }, "you_are": "b", "lanes": 3, "win_to": 2 },
+  "lanes_round_start": { "type": "lanes_round_start", "round_no": 1, "deadline_ms": 15000 },
+  "lanes_round_result": {
+    "type": "lanes_round_result", "round_no": 1,
+    "a_plays": [{ "mv": "rock", "mana": 0 }],
+    "b_plays": [{ "mv": "scissors", "mana": 0 }],
+    "lane_results": [{
+      "a_play": { "mv": "rock", "mana": 0 }, "b_play": { "mv": "scissors", "mana": 0 },
+      "outcome": { "kind": "a_wins", "verb": "crushes" }, "winner": "a", "points": 1
+    }],
+    "a_points": 1, "b_points": 0, "round_wins_a": 1, "round_wins_b": 0
+  },
+  "lanes_match_end": { "type": "lanes_match_end", "winner": "a", "round_wins_a": 2, "round_wins_b": 1, "forfeit": false },
+  "chat": { "type": "chat", "from": "b", "emoji": "🔥" },
+  "error": { "type": "error", "code": "server_full", "message": "busy" },
+  "pong": { "type": "pong" },
+  "rematch_offered": { "type": "rematch_offered" },
+  "rematch_declined": { "type": "rematch_declined" },
+  "prep_ready_state": { "type": "prep_ready_state", "you_ready": true, "opp_ready": false },
+  "start_coin_flip": { "type": "start_coin_flip", "winner": "b" }
+}

@@ -1,0 +1,297 @@
+[
+  {
+    "a": [
+      "rock",
+      "paper",
+      "scissors"
+    ],
+    "b": [
+      "scissors",
+      "rock",
+      "paper"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "crushes"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "covers"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "cuts"
+          },
+          "winner": "a",
+          "points": 1
+        }
+      ],
+      "a_points": 3,
+      "b_points": 0,
+      "round_winner": "a"
+    }
+  },
+  {
+    "a": [
+      "rock",
+      "rock",
+      "rock"
+    ],
+    "b": [
+      "rock",
+      "rock",
+      "rock"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "draw"
+          },
+          "winner": "draw",
+          "points": 0
+        },
+        {
+          "outcome": {
+            "kind": "draw"
+          },
+          "winner": "draw",
+          "points": 0
+        },
+        {
+          "outcome": {
+            "kind": "draw"
+          },
+          "winner": "draw",
+          "points": 0
+        }
+      ],
+      "a_points": 0,
+      "b_points": 0,
+      "round_winner": "draw"
+    }
+  },
+  {
+    "a": [
+      "rock",
+      "paper",
+      "lizard"
+    ],
+    "b": [
+      "scissors",
+      "paper",
+      "spock"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "crushes"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "draw"
+          },
+          "winner": "draw",
+          "points": 0
+        },
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "poisons"
+          },
+          "winner": "a",
+          "points": 1
+        }
+      ],
+      "a_points": 2,
+      "b_points": 0,
+      "round_winner": "a"
+    }
+  },
+  {
+    "a": [
+      "spock",
+      "lizard",
+      "paper"
+    ],
+    "b": [
+      "spock",
+      "rock",
+      "scissors"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "draw"
+          },
+          "winner": "draw",
+          "points": 0
+        },
+        {
+          "outcome": {
+            "kind": "b_wins",
+            "verb": "crushes"
+          },
+          "winner": "b",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "b_wins",
+            "verb": "cuts"
+          },
+          "winner": "b",
+          "points": 1
+        }
+      ],
+      "a_points": 0,
+      "b_points": 2,
+      "round_winner": "b"
+    }
+  },
+  {
+    "a": [
+      "rock",
+      "paper",
+      "scissors",
+      "lizard",
+      "spock"
+    ],
+    "b": [
+      "lizard",
+      "spock",
+      "rock",
+      "paper",
+      "scissors"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "crushes"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "disproves"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "b_wins",
+            "verb": "crushes"
+          },
+          "winner": "b",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "eats"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "smashes"
+          },
+          "winner": "a",
+          "points": 1
+        }
+      ],
+      "a_points": 4,
+      "b_points": 1,
+      "round_winner": "a"
+    }
+  },
+  {
+    "a": [
+      "paper"
+    ],
+    "b": [
+      "scissors"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "b_wins",
+            "verb": "cuts"
+          },
+          "winner": "b",
+          "points": 1
+        }
+      ],
+      "a_points": 0,
+      "b_points": 1,
+      "round_winner": "b"
+    }
+  },
+  {
+    "a": [
+      "rock",
+      "paper",
+      "lizard"
+    ],
+    "b": [
+      "scissors",
+      "scissors",
+      "lizard"
+    ],
+    "expected": {
+      "lanes": [
+        {
+          "outcome": {
+            "kind": "a_wins",
+            "verb": "crushes"
+          },
+          "winner": "a",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "b_wins",
+            "verb": "cuts"
+          },
+          "winner": "b",
+          "points": 1
+        },
+        {
+          "outcome": {
+            "kind": "draw"
+          },
+          "winner": "draw",
+          "points": 0
+        }
+      ],
+      "a_points": 1,
+      "b_points": 1,
+      "round_winner": "draw"
+    }
+  }
+]

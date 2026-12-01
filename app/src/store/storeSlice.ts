@@ -68,7 +68,8 @@ export const createSlice: StateCreator<AppState> = (set, get) => ({
       const p = structuredClone(s.player);
       // Win-streak momentum: roll the streak, then top up the win XP with
       // the streak bonus (×1.5 at 3 wins, ×2 at 5+). Loss resets it.
-      const streak = nextStreak(p.winStreak ?? 0, m.outcome);
+      // Entraînement « sans enjeu » : la série n'avance ni ne casse.
+      const streak = m.mode === "training" ? (p.winStreak ?? 0) : nextStreak(p.winStreak ?? 0, m.outcome);
       p.winStreak = streak;
       const bonusXp = m.outcome === "win" ? streakBonusXp(m.xpDelta, streak) : 0;
       p.xp = Math.max(0, p.xp + m.xpDelta + bonusXp);
