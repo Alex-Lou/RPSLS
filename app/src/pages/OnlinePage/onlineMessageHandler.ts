@@ -297,6 +297,19 @@ export function handleServerMessage(msg: ServerMessage, ctx: OnlineMessageCtx) {
     }
 
     case "lanes_match_end": {
+      // Aucun joueur n'a confirmé « Je suis prêt » : match annulé, ni XP ni
+      // historique (sinon +25 XP toutes les 30 s sans jouer).
+      if (msg.forfeit && msg.winner == null) {
+        hapticTap();
+        setLanesMatch(null);
+        setLanesRound(null);
+        setLanesLastResult(null);
+        setLanesEnd(null);
+        setLanesSubmitted(false);
+        setErrMsg(t("online.lanes.cancelled"));
+        setPhase("error");
+        break;
+      }
       // Log this online Constellation duel to history (simplified entry — the
       // 3-lane rounds don't map to the single-move round log).
       const lm = lanesMatchRef.current;

@@ -202,6 +202,10 @@ export function RevealStage({
   opponentName: string;
 }) {
   const t = useT();
+  // Le serveur envoie le verbe canonique anglais et les identifiants de coups.
+  const verbText = verb ? t("verb." + verb.toLowerCase()) : null;
+  const youName = youMove ? t("element." + youMove) : "";
+  const oppName = oppMove ? t("element." + oppMove) : "";
   // Hit-shake when the verdict lands — only on win/loss, not draw.
   const shake =
     outcomeForYou === "win" || outcomeForYou === "loss"
@@ -320,18 +324,18 @@ export function RevealStage({
             🤝 {t("online.verdict.draw")}
           </div>
         )}
-        {outcomeForYou === "win" && verb && (
+        {outcomeForYou === "win" && verbText && (
           <div className="text-emerald-300 text-base sm:text-lg font-bold leading-snug">
             ✨ {t("online.verdict.youWin")}{" "}
-            <span className="text-emerald-100">{youMove}</span> {verb}{" "}
-            <span className="text-emerald-100">{oppMove}</span>
+            <span className="text-emerald-100">{youName}</span> {verbText}{" "}
+            <span className="text-emerald-100">{oppName}</span>
           </div>
         )}
-        {outcomeForYou === "loss" && verb && (
+        {outcomeForYou === "loss" && verbText && (
           <div className="text-rose-300 text-base sm:text-lg font-bold leading-snug">
             💥 {t("online.verdict.youLose", { opp: opponentName })}{" "}
-            <span className="text-rose-100">{oppMove}</span> {verb}{" "}
-            <span className="text-rose-100">{youMove}</span>
+            <span className="text-rose-100">{oppName}</span> {verbText}{" "}
+            <span className="text-rose-100">{youName}</span>
           </div>
         )}
       </motion.div>

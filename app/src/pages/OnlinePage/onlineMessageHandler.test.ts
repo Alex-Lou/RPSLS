@@ -106,3 +106,24 @@ describe("vibration de fin de manche en ligne", () => {
     expect(haptic.hapticWin).toHaveBeenCalledOnce();
   });
 });
+
+describe("fin de match Couloirs en ligne", () => {
+  it("personne n'a confirmé « prêt » : match annulé, ni XP ni historique", () => {
+    const c = ctx();
+    handleServerMessage({ type: "lanes_match_end", winner: null, round_wins_a: 0, round_wins_b: 0, forfeit: true }, c);
+
+    expect(c.recordMatch).not.toHaveBeenCalled();
+    expect(c.setErrMsg).toHaveBeenCalledWith("online.lanes.cancelled");
+    expect(c.setPhase).toHaveBeenCalledWith("error");
+    expect(c.setLanesMatch).toHaveBeenCalledWith(null);
+  });
+
+  it("un vrai forfait avec un vainqueur reste enregistré", () => {
+    const c = ctx();
+    handleServerMessage({ type: "lanes_match_end", winner: "a", round_wins_a: 2, round_wins_b: 0, forfeit: true }, c);
+
+    expect(c.recordMatch).toHaveBeenCalledWith(expect.objectContaining({ mode: "constellation", outcome: "win" }));
+    expect(c.setPhase).not.toHaveBeenCalledWith("error");
+  });
+});
+

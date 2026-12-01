@@ -1,17 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { MysteryHand } from "../../../icons";
 import { useT } from "../../../i18n";
 import { vibrate } from "../../../haptic";
+import { REVEAL_SUSPENSE_MS } from "../../../match/revealTiming";
 
 const COUNTDOWN_IDS = ["rock", "paper", "scissors", "lizard", "spock"] as const;
-const BEAT_MS = 360;
+/** Temps final après « Spock » ; le décompte entier dure REVEAL_SUSPENSE_MS, comme en ligne. */
+const TAIL_MS = 200;
+const BEAT_MS = (REVEAL_SUSPENSE_MS - TAIL_MS) / COUNTDOWN_IDS.length;
 
 export function Countdown({
   labelA, labelB, onDone,
 }: { labelA: string; labelB: string; onDone: () => void }) {
   const tr = useT();
   const [beat, setBeat] = useState(0);
+  // Un nouveau rendu du parent ne doit pas relancer le temps en cours.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
 
   useEffect(() => {
     // Tiny buzz on every beat (Rock, Paper, Scissors, Lizard, Spock…) so
@@ -22,10 +28,10 @@ export function Countdown({
       const t = setTimeout(() => setBeat(beat + 1), BEAT_MS);
       return () => clearTimeout(t);
     } else {
-      const t = setTimeout(onDone, 220);
+      const t = setTimeout(() => onDoneRef.current(), TAIL_MS);
       return () => clearTimeout(t);
     }
-  }, [beat, onDone]);
+  }, [beat]);
 
   const id = COUNTDOWN_IDS[Math.min(beat, COUNTDOWN_IDS.length - 1)];
   const label = tr("play.countdownBeat", { move: tr("element." + id) });
@@ -42,7 +48,9 @@ export function Countdown({
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      // Sortie instantanée, sans animation enfant à attendre : la révélation
+      // et le score arrivent ensemble (AnimatePresence mode="wait").
+      exit={{ opacity: 0, transition: { duration: 0 } }}
       transition={{ duration: 0.2 }}
       className="bg-surface-raised rounded-2xl sm:rounded-3xl shadow-xl ring-1 ring-white/10 p-4 sm:p-6 border border-hairline flex flex-col items-center gap-6"
     >
@@ -58,7 +66,6 @@ export function Countdown({
           key={`label-${Math.min(beat, COUNTDOWN_IDS.length - 1)}`}
           initial={{ scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 1.4, opacity: 0 }}
           transition={{ type: "spring", stiffness: 350, damping: 18 }}
           className="text-center"
         >
