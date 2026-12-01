@@ -57,6 +57,7 @@ const strings: Record<string, string> = {
   "online.forfeit": "🏳️ Abandonner le match",
   "online.botFallback": "🤖 Aucun joueur trouvé — match d’entraînement",
   "online.backToMenu": "Retour au menu",
+  "online.lanes.cancelled": "Match annulé : aucun joueur n’a confirmé « Je suis prêt » à temps. Aucun gain, rien n’est compté.",
   "online.queue.searching": "À la recherche d’un adversaire",
   "online.queue.position": "Position n°{n}",
   "online.queue.scanning": "Scan du réseau…",

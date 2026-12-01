@@ -74,3 +74,22 @@ describe("Game — retour Android", () => {
     expect(onQuit).toHaveBeenCalledOnce();
   });
 });
+
+describe("Game — révélation", () => {
+  it("le score de l'en-tête ne bouge jamais avant que la manche soit révélée", async () => {
+    const { container } = render(<Game mode="training" bestOf={3} onQuit={vi.fn()} />);
+    const score = () => [...container.querySelectorAll("span.min-w-\\[1\\.2em\\]")].slice(0, 2).map((e) => e.textContent);
+    fireEvent.click(screen.getByRole("button", { name: en("element.rock") }));
+
+    let sawPoint = false;
+    for (let t = 0; t < 3000; t += 50) {
+      await act(() => vi.advanceTimersByTimeAsync(50));
+      if (score()[0] === "1") {
+        sawPoint = true;
+        expect(screen.queryByText(en("verb.crushes"))).toBeInTheDocument();
+      }
+    }
+    expect(sawPoint).toBe(true);
+  });
+});
+

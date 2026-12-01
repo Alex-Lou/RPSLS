@@ -5,6 +5,7 @@
  */
 import { motion, AnimatePresence } from "motion/react";
 import { useT } from "../../i18n";
+import { useMatchSurface } from "../../fx/menuFx";
 import { QuitConfirmModal } from "../../match/QuitConfirmModal";
 import type { Move } from "../../engine/game";
 import type { AppState } from "../../store/storeTypes";
@@ -41,6 +42,8 @@ export function ClassicMatchPanel({
   revealRevealed, youMove, oppMove, outcomeForYou, verb, showMatchFoundSplash,
   oppWaitLevel, leaveMatch, quitOpen, setQuitOpen, vsBot, recordAbandon,
 }: ClassicMatchPanelProps) {
+  // Comme les autres écrans de match : fige le fond animé pendant la partie.
+  useMatchSurface();
   const t = useT();
   return (
     <motion.div
