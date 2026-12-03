@@ -1,0 +1,128 @@
+# APK Android publié en Release GitHub, pour l'installer et le mettre à jour
+# depuis WuOS (ou à la main) sans passer par le PC.
+#
+# Lancement : changer "version" dans app/src-tauri/tauri.conf.json sur main
+# (tag v<version>), ou à la main (Actions → Android release → Run workflow).
+# Une version déjà publiée n'est pas reconstruite.
+#
+# Prérequis (une fois) : trois secrets du dépôt (Settings → Secrets and
+# variables → Actions) : ANDROID_KEYSTORE_BASE64 (le .jks en base64),
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS. Toujours la même clé : un APK
+# signé avec une autre ne s'installe pas par-dessus. Garder le .jks en double.
+#
+# Facultatif : secrets VITE_SENTRY_DSN, VITE_WATCHER_INGEST_KEY (vides → éteints).
+name: Android release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/src-tauri/tauri.conf.json
+      - .github/workflows/android-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: APK signé
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p 'require("./app/src-tauri/tauri.conf.json").version')"
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag est déjà publiée : rien à faire."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clé de signature
+        if: steps.v.outputs.skip != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Secrets ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS manquants : pas d'APK publié (une clé de debug changerait à chaque fois)."
+            exit 1
+          fi
+          # build.gradle.kts lit ../../../keystore/keystore.properties depuis gen/android, soit app/keystore/.
+          mkdir -p app/keystore
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > app/keystore/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > app/keystore/keystore.properties
+
+      - uses: pnpm/action-setup@v4
+        if: steps.v.outputs.skip != 'true'
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        if: steps.v.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.v.outputs.skip != 'true'
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        if: steps.v.outputs.skip != 'true'
+        with:
+          key: android-aarch64
+
+      - name: Build
+        if: steps.v.outputs.skip != 'true'
+        working-directory: app
+        env:
+          VITE_APP_VERSION: ${{ steps.v.outputs.tag }}
+          # Valeurs publiques (déjà dans render.yaml et .env.example).
+          VITE_GOOGLE_CLIENT_ID: 353076917557-g7a0ig22ku14bg5rgab5sfc6sojfdfe1.apps.googleusercontent.com
+          VITE_WATCHER_URL: https://rpslswatcher.pages.dev
+          VITE_WATCHER_INGEST_KEY: ${{ secrets.VITE_WATCHER_INGEST_KEY }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME" # le NDK installé sur le runner
+          pnpm install --frozen-lockfile
+          pnpm tauri android build --apk --target aarch64
+          apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' ! -name '*unsigned*' | head -n1)"
+          [ -n "$apk" ] || { echo "::error::Pas d'APK signé trouvé."; find src-tauri/gen/android/app/build/outputs -name '*.apk'; exit 1; }
+          mkdir -p ../out && cp "$apk" ../out/RPSLS.apk
+          ls -l ../out
+
+      - name: Release
+        if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          gh release create "$TAG" out/RPSLS.apk --target "$GITHUB_SHA" --title "RPSLS $TAG" \
+            --notes "APK Android signé. Dernière version : https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/RPSLS.apk"
+
+      - name: Nettoyage de la clé
+        if: always()
+        run: rm -rf app/keystore
