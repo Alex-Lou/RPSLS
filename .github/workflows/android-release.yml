@@ -120,7 +120,14 @@ jobs:
         if: steps.v.outputs.skip != 'true'
         run: |
           signer="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
-          digest="$("$signer" verify --print-certs out/RPSLS.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          echo "apksigner : $signer"
+          out="$("$signer" verify --print-certs out/RPSLS.apk 2>&1 || true)"
+          echo "$out" | grep -iE "signer|digest|verif|error" | head -20
+          digest="$(echo "$out" | grep -i 'certificate SHA-256 digest' | head -n1 | sed 's/.*digest: *//' | tr -d '[:space:]' | tr 'A-F' 'a-f')"
+          # Autre lecture si besoin : keytool (JDK), empreinte en AA:BB:… → aabb…
+          if [ -z "$digest" ]; then
+            digest="$(keytool -printcert -jarfile out/RPSLS.apk 2>&1 | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          fi
           want=4da647bef3131a9b0962f6505dbb1e784fee27704e4345b896067b8c34c427af
           if [ "$digest" != "$want" ]; then
             echo "::error::APK signé par « $digest », pas par la clé des versions publiées ($want) : rien publié (il ne s'installerait pas par-dessus)."
