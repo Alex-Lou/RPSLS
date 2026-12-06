@@ -114,6 +114,20 @@ jobs:
           mkdir -p ../out && cp "$apk" ../out/RPSLS.apk
           ls -l ../out
 
+      # Même clé que les versions déjà publiées (sinon Android refuse la mise à jour et il faudrait désinstaller,
+      # ce qui efface les données du jeu) : sinon rien n'est publié.
+      - name: Même clé que les versions publiées
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
+          digest="$("$signer" verify --print-certs out/RPSLS.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          want=4da647bef3131a9b0962f6505dbb1e784fee27704e4345b896067b8c34c427af
+          if [ "$digest" != "$want" ]; then
+            echo "::error::APK signé par « $digest », pas par la clé des versions publiées ($want) : rien publié (il ne s'installerait pas par-dessus)."
+            exit 1
+          fi
+          echo "Clé vérifiée : $digest"
+
       - name: Release
         if: steps.v.outputs.skip != 'true'
         env:
